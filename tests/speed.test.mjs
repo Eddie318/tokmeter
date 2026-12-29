@@ -96,3 +96,29 @@ test('known pauses cancel, hidden latency remains in provider time',()=>{
     }
   }
 })
+for(const driver of ['codex','claudeAgent'])test(driver+' separates provider averages from visible text',()=>{
+ const p=fixture(driver)
+ p.turnItems.splice(1,2)
+ p.turnItems[1].tokmeterChars=125
+ const r=read(p)
+ assert.equal(r.tps,70)
+ assert.equal(r.providerAverage,true)
+ assert.equal(r.visible.cps,25)
+ assert.equal(measure(p,'r',()=>({first:null,buffered:true})).visible,null)
+})
+test('visible rate counts overlapping message intervals once, never fills missing text',()=>{
+ const p=fixture()
+ p.turnItems[3].tokmeterChars=100
+ p.turnItems.push({...item('assistant_message',8000,11000),tokmeterChars:50})
+ assert.equal(read(p).visible.cps,30)
+ assert.equal(read(p).providerAverage,false)
+ p.turnItems[3].textOmitted=true
+ assert.equal(read(p).visible,null)
+})
+test('no visible rate for brief, incomplete or deferred messages',()=>{
+ for(const patch of [{tokmeterChars:10},{startedAt:time(10999)},{streaming:true},{deferredWork:{}}]){
+  const p=fixture()
+  Object.assign(p.turnItems[3],{tokmeterChars:150},patch)
+  assert.equal(read(p).visible,null)
+ }
+})

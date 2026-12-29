@@ -13,6 +13,9 @@ export function useSpeedLabels() {
   return labels(useLocale());
 }
 
+export function useLocalClock(){
+  return useLocalStorage("tokmeter.requestClock.v1",true,Schema.Boolean);
+}
 export function useTokenSpeed() {
   return useLocalStorage("tokmeter.showSpeed.v1", true, Schema.Boolean);
 }
@@ -31,16 +34,20 @@ export function SpeedReading({
   const speed = value.combined
     ? "≈ " + (tps < 0.05 ? "<0.1" : tps.toFixed(1)) + " tok/s"
     : value.total.toLocaleString(l.locale) + " tok";
-  const label = previous ? l.previous : value.combined ? l.speed : l.output;
+  const label = previous ? l.previous : value.local ? l.requests : value.providerAverage ? l.average : value.combined ? l.speed : l.output;
   const warning = !value.combined
     ? null
     : value.estimate?.concurrent
       ? l.concurrent
-      : value.buffered && !value.estimate
+      : value.buffered && !value.estimate && !value.local
         ? l.burst
         : null;
   const rows = [
     [l.model, value.model],
+    [l.calls, value.local?.count],
+    [l.bodyTokens, value.local?.textRate ? "≈ "+value.local.textRate.toFixed(1)+" tok/s" : null],
+    [l.streamTokens, value.local?.streamRate ? "≈ "+value.local.streamRate.toFixed(1)+" tok/s" : null],
+    [l.textRate, value.visible ? "≈ " + value.visible.cps.toFixed(1) + l.chars : null],
     [l.output, value.total.toLocaleString(l.locale) + l.unit],
     [
       l.reasoning,
@@ -69,7 +76,7 @@ export function SpeedReading({
             />
           }
         >
-          {speed}
+          {value.providerAverage && (inline || previous) ? l.average + " " : ""}{speed}
         </TooltipTrigger>
         <TooltipPopup>
           <div
@@ -105,12 +112,12 @@ export function SpeedReading({
               )}
             </dl>
             <div className="text-muted-foreground">
-              {value.deferred
+              {value.local ? (value.ref?.driver==="codex" ? l.codexClock : l.claudeClock) : value.deferred
                 ? l.expand
                 : !value.combined
                   ? l.missing
                   : value.estimate
-                    ? l.estimate
+                    ? (value.providerAverage ? l.averageNote : l.estimate)
                     : value.overlap
                       ? l.overlap
                       : l.native}

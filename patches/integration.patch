@@ -44,20 +44,21 @@
 --- a/apps/web/src/components/settings/AppearanceSettingsPanel.tsx
 +++ b/apps/web/src/components/settings/AppearanceSettingsPanel.tsx
 @@ -1,3 +1,4 @@
-+import { useSpeedLabels, useTokenSpeed } from "../chat/Tokmeter";
++import { useLocalClock, useSpeedLabels, useTokenSpeed } from "../chat/Tokmeter";
  import type { CSSProperties } from "react";
  import { useState } from "react";
  import { msg, useGT, useMessages, type Msg } from "gt-react";
-@@ -94,6 +95,8 @@
+@@ -94,6 +95,9 @@
  };
  
  export function AppearanceSettingsPanel() {
++  const [localClock, setLocalClock] = useLocalClock();
 +  const speedLabels = useSpeedLabels();
 +  const [tokenSpeed, setTokenSpeed] = useTokenSpeed();
    const subsection = useSettingsSubsection();
    const searchableSetting = useSearchableSetting();
    const {
-@@ -366,6 +369,13 @@
+@@ -366,6 +370,18 @@
            }
          />
          <ThreadDetailsItemsRow />
@@ -68,6 +69,11 @@
 +            <Switch aria-label={speedLabels.title} checked={tokenSpeed} onCheckedChange={setTokenSpeed} />
 +          }
 +        />
++        {tokenSpeed && <SettingsRow
++          title={speedLabels.prefer}
++          description={speedLabels.preferHint}
++          control={<Switch aria-label={speedLabels.prefer} checked={localClock} onCheckedChange={setLocalClock} />}
++        />}
          <SidebarRowLayoutRow />
          <SettingsRow
            {...searchableSetting("effort-display")}
@@ -114,3 +120,18 @@
          if (item.kind === "event") {
            observeServerTime(
              environmentId,
+--- a/packages/client-runtime/src/state/threadDetail.ts
++++ b/packages/client-runtime/src/state/threadDetail.ts
+@@ -164,7 +164,11 @@
+   let structure = structureTurnItems.get(item);
+   if (structure === undefined) {
+     const { text: _text, updatedAt: _updatedAt, ...rest } = item;
+-    structure = rest;
++    // Keep only the code point count when the message settles, never its body.
++    structure = item.type === "assistant_message" && !item.streaming &&
++      item.status === "completed" && !item.textOmitted && _text
++      ? Object.assign(rest, { tokmeterChars: _text.length - (_text.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0) })
++      : rest;
+     structureTurnItems.set(item, structure);
+   }
+   return structure;
