@@ -1,0 +1,23 @@
+{
+  "name": "tokmeter",
+  "version": "0.1.0-beta.2",
+  "private": true,
+  "license": "MIT",
+  "description": "Unofficial per-turn token speed estimates for the T3 Code desktop custom frontend",
+  "type": "module",
+  "engines": {
+    "node": ">=24.23.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "prepare:upstream": "bash scripts/prepare.sh",
+    "build": "bash scripts/build.sh",
+    "smoke": "node tests/boot.mts && node tests/ui.mjs",
+    "bundle": "bash scripts/bundle.sh"
+  },
+  "devDependencies": {
+    "pnpm": "12.26.0",
+    "playwright-core": "1.66.1",
+    "esbuild": "0.28.2"
+  }
+}
