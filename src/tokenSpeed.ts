@@ -15,7 +15,7 @@ const pauses = new Set([
   "compaction",
   "tool_call",
   "mcp_tool_call",
-  "subagent",
+  // A background agent can run while its parent continues generating.
 ]);
 function union(spans: Span[]) {
   const result: Span[] = [];
@@ -220,18 +220,46 @@ export function measure(p: ThreadStructure, runId: string, delivery?: Delivery) 
   const messages = items.filter(
     (i) => i.type === "assistant_message" && i.parentItemId == null && i.delivery !== "async",
   );
+  const textSpans: Span[] = [];
+  let characters = 0;
   let first = Infinity,
     buffered = false;
   for (const m of messages) {
     if (m.type !== "assistant_message") continue;
+    const a = m.startedAt?.epochMilliseconds, b = m.completedAt?.epochMilliseconds;
+    const count = "tokmeterChars" in m ? m.tokmeterChars : undefined;
+    if (typeof count === "number" && Number.isSafeInteger(count) && count > 0 &&
+        !m.streaming && m.status === "completed" && !m.textOmitted &&
+        a != null && b != null && b > a &&
+        (!run.startedAt || a >= run.startedAt.epochMilliseconds) &&
+        (!run.completedAt || b <= run.completedAt.epochMilliseconds)) {
+      textSpans.push([a,b]);
+      characters += count;
+    }
     const packet = delivery?.(m.messageId);
     buffered ||= packet?.buffered ?? false;
     first = Math.min(first, packet?.first ?? m.startedAt?.epochMilliseconds ?? Infinity);
   }
   if (combined) first = firstNative;
   const started = run.startedAt?.epochMilliseconds;
+  const textWindowMs = duration(union(textSpans));
+  // This clock applies only to visible text. Never divide provider tokens by it.
+  const visible = !buffered && !deferred && textSpans.length === messages.length &&
+    textWindowMs >= 1000 && characters >= 20
+      ? { characters, seconds: textWindowMs / 1000, cps: characters * 1000 / textWindowMs }
+      : null;
   const ms = combined ? activeMs : (estimate?.net ?? 0);
+  const driver = turn?.nativeTurnRef?.driver;
+  const nativeId = turn?.nativeTurnRef?.nativeId;
+  const from = turn?.startedAt?.epochMilliseconds, to = turn?.completedAt?.epochMilliseconds;
+  const ref = nativeId && (driver==="codex" || driver==="claudeAgent") &&
+    from!=null && to!=null && to>from && p.thread?.id
+    ? {identity:JSON.stringify([p.thread.id,driver,nativeId]),driver,start:from,end:to} : null;
   return {
+    ref,
+    local:null as {count:number;textRate:number|null;streamRate:number|null}|null,
+    visible,
+    providerAverage: estimate?.excluded === 0,
     total: output,
     reasoning,
     model,
@@ -247,4 +275,24 @@ export function measure(p: ThreadStructure, runId: string, delivery?: Delivery) 
         ? (first - started) / 1000
         : null,
   };
+}
+
+// Apply the local clock only after checking the exact turn identity, usage and wall time.
+export function refine(value: Reading | null, clock?: {
+  driver:string; count:number; ms:number; total:number; end:number;
+  textTokens?:number; textMs?:number; stream?:number;
+}) {
+  const ref = value?.ref;
+  if (!value || !ref || !clock || clock.driver!==ref.driver || clock.total!==value.total ||
+      !Number.isSafeInteger(clock.count) || clock.count<1 ||
+      !Number.isSafeInteger(clock.end) || Math.abs(clock.end-ref.end)>2000 ||
+      !Number.isSafeInteger(clock.ms) || clock.ms<1000 || clock.ms>ref.end-ref.start+1000) return value;
+  const {textTokens,textMs,stream}=clock;
+  const textRate=textMs && textTokens && Number.isSafeInteger(textMs) && Number.isSafeInteger(textTokens) &&
+    textTokens>=10 && textTokens<=clock.total && textMs>=1000 && textMs<=clock.ms+100
+      ? textTokens*1000/textMs : null;
+  const streamRate=stream && Number.isSafeInteger(stream) && stream>=1000 && stream<=clock.ms
+    ? clock.total*1000/stream : null;
+  return {...value, combined:true, providerAverage:false, seconds:clock.ms/1000,
+    tps:value.total*1000/clock.ms, estimate:null, local:{count:clock.count,textRate,streamRate}};
 }

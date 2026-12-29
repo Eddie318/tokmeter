@@ -5,9 +5,9 @@ name="tokmeter-$(node -p 'require("./package.json").version')"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 files=(README.md README.zh-CN.md LICENSE NOTICE .gitignore package.json package-lock.json
- .github/workflows/ci.yml scripts/{prepare.sh,build.sh,bundle.sh,upstream.env}
- patches/integration.patch src/{SpeedViews.tsx,Tokmeter.tsx,labels.ts,tokenSpeed.ts,tokenWindows.ts}
- docs/{turn-en.gif,turn-zh.gif,tokmeter.gif} tests/{boot.mts,fixture.mjs,speed.test.mjs,ui.mjs,demo.mjs})
+ .github/workflows/ci.yml scripts/{autostart.mjs,start.sh,clocks.mjs,prepare.sh,build.sh,bundle.sh,upstream.env}
+ patches/integration.patch src/{localClock.ts,SpeedViews.tsx,Tokmeter.tsx,labels.ts,tokenSpeed.ts,tokenWindows.ts}
+ docs/{turn-en.gif,turn-zh.gif,tokmeter.gif} tests/{clocks.test.mjs,boot.mts,fixture.mjs,speed.test.mjs,ui.mjs,demo.mjs})
 for f in "${files[@]}"; do
   [[ -f "$f" && ! -L "$f" ]] || { echo "Invalid source: $f"; exit 1; }
   mkdir -p "$tmp/$name/$(dirname "$f")"

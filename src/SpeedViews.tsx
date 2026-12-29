@@ -4,7 +4,8 @@ import { useQuietThreadProjection } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { delivery } from "../../../../../packages/client-runtime/src/state/tokenWindows.ts";
-import { measure } from "./tokenSpeed";
+import { useTiming } from "./localClock";
+import { measure, refine } from "./tokenSpeed";
 import { useSpeedLabels, SpeedReading } from "./Tokmeter";
 
 export function SidebarSpeed({ scope }: { scope: ScopedThreadRef }) {
@@ -24,10 +25,11 @@ export function SidebarSpeed({ scope }: { scope: ScopedThreadRef }) {
     attempted.current.add(key);
     void load({ environmentId, input: { threadId, workAnchorId: id } });
   }, [environmentId, threadId, id, cursor, load]);
-  if (!p) return null;
-  const value = latest
+  const value = p && latest
     ? measure(p, latest.id, (id) => delivery(scope.environmentId, scope.threadId, id))
     : null;
+  const clock=useTiming(value?.ref?.identity);
+  if (!p) return null;
   if (!value?.total)
     return (
       <div
@@ -38,14 +40,11 @@ export function SidebarSpeed({ scope }: { scope: ScopedThreadRef }) {
         <span>{p.runs.at(-1)?.status === "running" ? l.pending : l.empty}</span>
       </div>
     );
-  return <SpeedReading value={value} previous={latest !== p.runs.at(-1)} />;
+  return <SpeedReading value={refine(value,clock)} previous={latest !== p.runs.at(-1)} />;
 }
 export function TurnSpeed({ scope, runId }: { scope: ScopedThreadRef | null; runId: string }) {
   const p = useQuietThreadProjection(scope)?.projection;
-  return p && scope ? (
-    <SpeedReading
-      inline
-      value={measure(p, runId, (id) => delivery(scope.environmentId, scope.threadId, id))}
-    />
-  ) : null;
+  const value = p && scope ? measure(p,runId,(id)=>delivery(scope.environmentId,scope.threadId,id)) : null;
+  const clock = useTiming(value?.ref?.identity);
+  return <SpeedReading inline value={refine(value,clock)} />;
 }

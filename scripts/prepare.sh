@@ -23,7 +23,7 @@ git -C "$stage" init -q
 git -C "$stage" apply --check "$PWD/patches/integration.patch"
 git -C "$stage" apply "$PWD/patches/integration.patch"
 grep -rq "import { TurnSpeed }" "$stage/apps/web/src/components/chat"
-for name in labels.ts tokenSpeed.ts Tokmeter.tsx SpeedViews.tsx; do
+for name in localClock.ts labels.ts tokenSpeed.ts Tokmeter.tsx SpeedViews.tsx; do
   cp "src/$name" "$stage/apps/web/src/components/chat/$name"
 done
 cp src/tokenWindows.ts "$stage/packages/client-runtime/src/state/tokenWindows.ts"
