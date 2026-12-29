@@ -1,10 +1,14 @@
-# Tokmeter
+# Tokmeter for T3 Code
 
 [简体中文](README.zh-CN.md) · v0.1.0-beta.2
 
 **Unofficial custom frontend patch for T3 Code desktop.** Independent of T3 Tools, Inc., which does not endorse or maintain this project.
 
 See estimated output tokens per second beside each completed turn and in the Context section of the sidebar. Hover or focus the number for the model, counts, timing and any warnings. Chinese locales use Simplified Chinese. Other locales use English.
+
+![Tokmeter in the T3 Code timeline and sidebar](docs/tokmeter.gif)
+
+*Recorded with the T3 Code test app using sample conversation and timing data.*
 
 ## What if a tool takes seven seconds longer?
 
